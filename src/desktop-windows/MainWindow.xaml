@@ -223,9 +223,28 @@
                                        FontSize="11" TextWrapping="Wrap"/>
                             <ListBox x:Name="NetworkHealthEventsList" Height="78" Background="#0B1322"
                                      Foreground="#CFE8F5" BorderBrush="#20364D" FontSize="9"/>
-                            <TextBlock Text="LIVE TRAFFIC FLOW · 每秒采样" Foreground="#8CA4BD" FontSize="9" Margin="0,12,0,4"/>
-                            <Canvas x:Name="TrafficChart" Height="86" Background="#0B1322" ClipToBounds="True"/>
-                            <TextBlock x:Name="TrafficFlowSummary" Text="下载 -- · 上传 --" Foreground="#AFC8D8" FontSize="9" Margin="0,4,0,0"/>
+                            <TextBlock Text="LIVE TRAFFIC MONITOR · 每秒真实采样" Foreground="#8CA4BD" FontSize="9" Margin="0,12,0,6"/>
+                            <Border Background="#0B1D30" BorderBrush="#17415A" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,7">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="↓ 实时下载" Foreground="#6FE6A8" FontWeight="SemiBold" FontSize="11"/>
+                                        <TextBlock x:Name="TrafficDownloadRate" Text="采样中…" Foreground="#6FE6A8" FontSize="14" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                    </DockPanel>
+                                    <Canvas x:Name="DownloadWaveChart" Height="54" Background="#081827" ClipToBounds="True" Margin="0,7,0,0"/>
+                                    <TextBlock x:Name="TrafficDownloadTotal" Text="累计下载：--" Foreground="#AFC8D8" FontSize="9" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#0B1D30" BorderBrush="#17415A" BorderThickness="1" CornerRadius="10" Padding="10">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="↑ 实时上传" Foreground="#55C9FF" FontWeight="SemiBold" FontSize="11"/>
+                                        <TextBlock x:Name="TrafficUploadRate" Text="采样中…" Foreground="#55C9FF" FontSize="14" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                    </DockPanel>
+                                    <Canvas x:Name="UploadWaveChart" Height="54" Background="#081827" ClipToBounds="True" Margin="0,7,0,0"/>
+                                    <TextBlock x:Name="TrafficUploadTotal" Text="累计上传：--" Foreground="#AFC8D8" FontSize="9" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="TrafficScopeStatus" Text="统计范围：本机活动网络接口汇总，尚非 VPN 专属流量。" Foreground="#E8C77A" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
 
