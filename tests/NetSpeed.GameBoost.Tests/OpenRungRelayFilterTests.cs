@@ -9,7 +9,7 @@ public sealed class OpenRungRelayFilterTests
 
     private static OpenRungRelay Relay(
         string id = "relay-1",
-        string host = "203.0.113.10",
+        string host = "1.1.1.1",
         int port = 443,
         DateTimeOffset? expiresAt = null,
         long? latency = 25) =>
@@ -41,6 +41,8 @@ public sealed class OpenRungRelayFilterTests
     [InlineData("192.168.0.2")]
     [InlineData("169.254.1.2")]
     [InlineData("100.64.0.2")]
+    [InlineData("203.0.113.10")]
+    [InlineData("198.51.100.10")]
     [InlineData("localhost")]
     [InlineData("relay.local")]
     public void RejectsNonPublicRelayHosts(string host)
