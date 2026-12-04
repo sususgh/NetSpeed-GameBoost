@@ -43,6 +43,8 @@ public sealed class OpenRungRelayFilterTests
     [InlineData("100.64.0.2")]
     [InlineData("203.0.113.10")]
     [InlineData("198.51.100.10")]
+    [InlineData("::ffff:192.168.1.1")]
+    [InlineData("2001:db8::1")]
     [InlineData("localhost")]
     [InlineData("relay.local")]
     public void RejectsNonPublicRelayHosts(string host)
