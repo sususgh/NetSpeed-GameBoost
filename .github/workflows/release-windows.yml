@@ -21,7 +21,7 @@ jobs:
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -265,8 +265,6 @@ jobs:
             "Core: bundled Mihomo (Clash.Meta) runtime built by FlClash's own source build hooks.",
             "License: GPL-3.0; corresponding checked-out source and submodules are included in flclash-source-deba70d.zip."
           ) | Set-Content -Path (Join-Path $target "FLCLASH-BUILD-INFO.txt") -Encoding utf8
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { Write-Host "FlClash has no --version CLI; executable presence and package contents were verified." }
           Write-Host "Built and bundled FlClash desktop from pinned source commit deba70d80d2af509171f9c6465de9d14719f0399."
 
       - name: Verify published executable
