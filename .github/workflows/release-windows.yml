@@ -111,6 +111,33 @@ jobs:
           }
           Write-Host "Bundled upstream OpenRung client and live relay discovery helper."
 
+      - name: Diagnose live OpenRung relay directory
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $helper = "./artifacts/openrung/OpenRungNodeDiscovery.exe"
+          $stderrFile = Join-Path $env:RUNNER_TEMP "openrung-discovery-stderr.txt"
+          $stdout = & $helper 2> $stderrFile
+          $exitCode = $LASTEXITCODE
+          if ($exitCode -ne 0) {
+            $details = if (Test-Path $stderrFile) { Get-Content $stderrFile -Raw } else { "No stderr details." }
+            Write-Warning "Live broker discovery failed (exit $exitCode): $details"
+            exit 1
+          }
+          try {
+            $json = ($stdout | Out-String).Trim()
+            $rows = if ([string]::IsNullOrWhiteSpace($json)) { @() } else { @($json | ConvertFrom-Json) }
+          } catch {
+            Write-Warning "Discovery helper returned invalid JSON: $($_.Exception.Message)"
+            exit 1
+          }
+          Write-Host "Live signed OpenRung directory returned $($rows.Count) usable relay candidate(s)."
+          if ($rows.Count -eq 0) {
+            Write-Warning "No usable relay candidates were returned at build time. The app will show an explicit empty-state explanation and will not invent nodes."
+          } else {
+            $rows | ForEach-Object { Write-Host ("Candidate: {0} · {1}:{2} · probe={3}ms" -f $_.relay.label, $_.relay.public_host, $_.relay.public_port, $_.probe_ms) }
+          }
+
       - name: Create portable ZIP
         shell: pwsh
         run: |
