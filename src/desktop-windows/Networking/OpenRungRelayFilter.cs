@@ -67,17 +67,22 @@ public static class OpenRungRelayFilter
 
     private static bool IsPublicIp(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6)
+            return IsPublicIp(address.MapToIPv4());
+
         if (IPAddress.IsLoopback(address) || address.IsIPv6LinkLocal ||
             address.IsIPv6Multicast || address.Equals(IPAddress.IPv6Any) ||
-            address.Equals(IPAddress.Any))
+            address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6None))
             return false;
 
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
             var bytes = address.GetAddressBytes();
-            // Reject IPv6 unique-local (fc00::/7) and unspecified/multicast.
+            // Reject IPv6 unique-local (fc00::/7), documentation (2001:db8::/32),
+            // and other non-global special-use ranges.
             return (bytes[0] & 0xFE) != 0xFC &&
-                   !address.Equals(IPAddress.IPv6None);
+                   !(bytes[0] == 0x20 && bytes[1] == 0x01 &&
+                     bytes[2] == 0x0D && bytes[3] == 0xB8);
         }
 
         if (address.AddressFamily != AddressFamily.InterNetwork)
