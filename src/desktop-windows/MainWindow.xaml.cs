@@ -797,17 +797,18 @@ public partial class MainWindow : Window
         canvas.Children.Add(area);
         canvas.Children.Add(line);
         var latest = points[^1];
-        canvas.Children.Add(new Ellipse
+        var latestDot = new Ellipse
         {
             Width = 6, Height = 6,
             Fill = new SolidColorBrush(color),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
                 Color = color, BlurRadius = 9, ShadowDepth = 0, Opacity = 0.8
-            },
-            Canvas.Left = latest.X - 3,
-            Canvas.Top = latest.Y - 3
-        });
+            }
+        };
+        Canvas.SetLeft(latestDot, latest.X - 3);
+        Canvas.SetTop(latestDot, latest.Y - 3);
+        canvas.Children.Add(latestDot);
     }
 
     private static string FormatBytes(long bytes)
@@ -1535,13 +1536,19 @@ public partial class MainWindow : Window
         {
             Width = radius * 2,
             Height = radius * 2,
-            Fill = new RadialGradientBrush(
-                new GradientStopCollection
+            Fill = new RadialGradientBrush
+            {
+                GradientOrigin = new Point(0.34, 0.28),
+                Center = new Point(0.5, 0.5),
+                RadiusX = 0.72,
+                RadiusY = 0.72,
+                GradientStops = new GradientStopCollection
                 {
                     new GradientStop(Color.FromRgb(31, 91, 126), 0),
                     new GradientStop(Color.FromRgb(12, 42, 72), 0.62),
                     new GradientStop(Color.FromRgb(5, 19, 38), 1)
-                }, new Point(0.34, 0.28), 0.72, 0.72),
+                }
+            },
             Stroke = new SolidColorBrush(Color.FromRgb(55, 188, 220)),
             StrokeThickness = 1.5,
             IsHitTestVisible = false
