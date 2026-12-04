@@ -73,8 +73,8 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "VPN 尚未确认完成清理，窗口暂不关闭，以免遗留系统路由。\\n" + ex.Message,
-                    "VPN 清理未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "网络内核尚未确认完成清理，窗口暂不关闭，以免遗留进程或系统路由。\\n" + ex.Message,
+                    "网络组件清理未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         _timer.Tick += (_, _) => UpdateNetworkStats();
