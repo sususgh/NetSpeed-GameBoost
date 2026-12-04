@@ -116,7 +116,7 @@ jobs:
           Pop-Location
           $target = "./artifacts/publish/win-x64/Mihomo"
           Copy-Item "./third_party/mihomo/LICENSE" (Join-Path $target "MIHOMO-LICENSE.txt")
-          git -C third_party/mihomo archive --format=zip --output "$target/mihomo-source-faf5a5e.zip" faf5a5e0a2d72a31bac4de4f50e4f2250312fd23
+          git -C third_party/mihomo archive --format=zip --output "$env:GITHUB_WORKSPACE/artifacts/publish/win-x64/Mihomo/mihomo-source-faf5a5e.zip" faf5a5e0a2d72a31bac4de4f50e4f2250312fd23
           if ($LASTEXITCODE -ne 0) { throw "Could not package corresponding Mihomo source code." }
           @(
             "This executable was built from source; it was not copied from an upstream binary release.",
