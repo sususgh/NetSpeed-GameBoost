@@ -13,9 +13,15 @@ The current application provides:
 - DNS-over-HTTPS comparisons using TLS certificate validation; no fallback to plaintext DNS.
 - Local network-health monitoring, route history and CSV diagnostic export.
 
-The WireGuard integration is an optional client-side adapter for the official WireGuard for Windows application. It imports a provider-supplied configuration and asks the official CLI to install the tunnel service. It does not provide a VPN subscription, server, relay fleet, kill switch, or proof that game traffic is routed through the tunnel. The user must verify tunnel handshake, routes, DNS and IPv6 behavior with their VPN provider.
+## OpenRung VPN and live node directory
 
-The relay catalogue currently stores user-supplied endpoints and performs TCP reachability checks only. It is not a deployed CDN or UDP game relay. No fake public nodes are bundled, and TCP reachability is not presented as game acceleration.
+The Windows client bundles the pinned, upstream OpenRung client engine and its signed-broker discovery helper. The Nodes panel fetches the current signed relay directory, verifies it through the upstream broker client, probes/ranks candidates, and refreshes automatically every five minutes while the panel is open (or immediately when opened or manually refreshed). It does not ship hard-coded or fabricated node addresses.
+
+Selecting a discovered relay starts the upstream OpenRung client in full-device TUN mode. The app requests Windows administrator consent, waits for the upstream engine's connected state, streams diagnostic output, and closes the client through its graceful stdin-EOF shutdown path so tunnel cleanup can finish. A directory entry is only a currently advertised candidate: actual connection still depends on relay availability and the user's network. An empty directory is reported as no available nodes, not disguised as an online list.
+
+This is a client for the independent OpenRung relay network; it is not a self-operated VPN server fleet or a promise of game acceleration. The current build does not implement per-game split tunnelling or a product-owned kill switch. A successful CI build and unit test are not a substitute for a live Windows 10/11 tunnel handshake, route/DNS/IPv6 leak checks, and real-game acceptance testing. Do not claim those checks have passed until they are run on a real Windows device.
+
+The separate WireGuard adapter remains available for importing a configuration from a VPN provider and managing the official WireGuard for Windows tunnel service. The local relay catalogue remains a diagnostic tool for user-entered endpoints; its TCP check alone does not prove authenticated forwarding or UDP game performance.
 
 ## Download
 
