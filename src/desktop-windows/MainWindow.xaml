@@ -64,6 +64,7 @@
                     <Button Style="{StaticResource NavButton}" Content="◈  控制中心" Click="ControlCenterNavButton_Click" Cursor="Hand"/>
                     <Button Style="{StaticResource NavButton}" Content="⌁  游戏加速" Click="GameNavButton_Click" Cursor="Hand"/>
                     <Button Style="{StaticResource NavButton}" Content="◎  节点网络" Click="NodesNavButton_Click" Cursor="Hand"/>
+                    <Button Style="{StaticResource NavButton}" Content="◉  Clash Alpha" Click="ClashAlphaNavButton_Click" Cursor="Hand"/>
                     <Button Style="{StaticResource NavButton}" Content="⇄  DNS 诊断" Click="DnsNavButton_Click" Cursor="Hand"/>
                     <Button Style="{StaticResource NavButton}" Content="⬡  安全防护" Click="SecurityNavButton_Click" Cursor="Hand"/>
                     <Button Style="{StaticResource NavButton}" Content="⚙  设置" Click="SettingsNavButton_Click" Cursor="Hand"/>
