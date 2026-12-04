@@ -1,0 +1,4 @@
+Mihomo is distributed under GNU GPL version 3.0.
+Corresponding upstream source commit bundled by this release:
+https://github.com/MetaCubeX/mihomo/tree/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23
+Upstream project: https://github.com/MetaCubeX/mihomo
