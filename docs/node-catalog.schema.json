@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/netspeed/node-catalog.schema.json",
+  "title": "NetSpeed GameBoost typed connection catalog entry",
+  "oneOf": [
+    { "$ref": "#/$defs/vpnNode" },
+    { "$ref": "#/$defs/v2rayNode" },
+    { "$ref": "#/$defs/clashProfile" },
+    { "$ref": "#/$defs/gameRelayNode" }
+  ],
+  "$defs": {
+    "base": {
+      "type": "object",
+      "required": ["catalog", "providerId", "nodeId", "displayName", "lastVerifiedUtc"],
+      "properties": {
+        "catalog": { "type": "string" },
+        "providerId": { "type": "string", "minLength": 1 },
+        "nodeId": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "region": { "type": ["string", "null"] },
+        "endpoint": { "type": ["string", "null"] },
+        "protocol": { "type": ["string", "null"] },
+        "lastVerifiedUtc": { "type": "string", "format": "date-time" },
+        "latencyMs": { "type": ["number", "null"], "minimum": 0 },
+        "jitterMs": { "type": ["number", "null"], "minimum": 0 },
+        "packetLossPercent": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "throughputMbps": { "type": ["number", "null"], "minimum": 0 },
+        "expiresUtc": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "vpnNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": { "catalog": { "const": "vpn" }, "fullTunnel": { "const": true } },
+          "required": ["fullTunnel"]
+        }
+      ]
+    },
+    "v2rayNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": {
+            "catalog": { "const": "proxy-v2ray" },
+            "core": { "const": "xray" },
+            "shareLinkScheme": { "enum": ["vmess", "vless", "trojan", "ss"] },
+            "trafficMode": { "enum": ["system-proxy", "local-proxy", "tun"] },
+            "subscriptionId": { "type": "string", "minLength": 1 }
+          },
+          "required": ["core", "shareLinkScheme", "trafficMode", "subscriptionId"]
+        }
+      ]
+    },
+    "clashProfile": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": {
+            "catalog": { "const": "proxy-clash" },
+            "core": { "const": "mihomo" },
+            "profileFormat": { "enum": ["clash-yaml", "mihomo-yaml"] },
+            "trafficMode": { "enum": ["system-proxy", "rule-based", "tun"] },
+            "subscriptionId": { "type": "string", "minLength": 1 }
+          },
+          "required": ["core", "profileFormat", "trafficMode", "subscriptionId"]
+        }
+      ]
+    },
+    "gameRelayNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": {
+            "catalog": { "const": "game-relay" },
+            "tcpForwarding": { "const": true },
+            "udpForwarding": { "const": true },
+            "gameRegions": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "qualified": { "const": true }
+          },
+          "required": ["tcpForwarding", "udpForwarding", "gameRegions", "qualified"]
+        }
+      ]
+    }
+  }
+}
