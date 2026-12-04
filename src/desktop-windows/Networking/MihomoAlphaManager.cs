@@ -239,7 +239,7 @@ public sealed class MihomoAlphaManager : IDisposable
         var handler = new HttpClientHandler
         {
             AllowAutoRedirect = false,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
         };
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
     }
