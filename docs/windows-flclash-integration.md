@@ -11,7 +11,7 @@ NetSpeed GameBoost therefore packages FlClash as an independent desktop companio
 - Repository: https://github.com/concord-net/FlClash
 - Pinned source commit: `deba70d80d2af509171f9c6465de9d14719f0399`
 - Release source version: `v0.9.5`
-- Build toolchain: Flutter 3.50.1, Go 1.27.x, Rust stable, Windows x64, MinGW-w64 GCC as documented by upstream.
+- Build toolchain: Flutter 3.50.1, Go 1.27.1, Rust stable, Windows x64, MinGW-w64 GCC as documented by upstream.
 - Build command: `dart run tool/package.dart windows --targets zip --tag v0.9.5`
 - Git submodules are checked out recursively and included in the corresponding source archive.
 - GPL-3.0 license, README and corresponding source archive are included in the FlClash runtime folder.
