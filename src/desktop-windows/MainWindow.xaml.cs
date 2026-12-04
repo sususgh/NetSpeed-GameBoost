@@ -1076,8 +1076,16 @@ public partial class MainWindow : Window
         {
             Text = "节点由 OpenRung Broker 实时发现和签名验证；延迟为客户端探测值。",
             Foreground = Brushes.LightSteelBlue,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         });
+        var refreshStatus = new TextBlock
+        {
+            Text = "正在初始化节点目录…",
+            Foreground = Brushes.LightGray,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        header.Children.Add(refreshStatus);
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
@@ -1108,31 +1116,51 @@ public partial class MainWindow : Window
         root.Children.Add(list);
         dialog.Content = root;
 
-        async Task RefreshNodesAsync()
+        var refreshInProgress = false;
+        async Task RefreshNodesAsync(bool showErrorDialog = false)
         {
+            if (refreshInProgress) return;
+            refreshInProgress = true;
+            var selectedId = (list.SelectedItem as OpenRungRelay)?.Id;
             refresh.IsEnabled = false;
             refresh.Content = "正在获取…";
+            refreshStatus.Text = "正在连接签名节点目录并检测延迟…";
             try
             {
                 var relays = await _openRung.DiscoverAsync();
                 list.ItemsSource = relays;
-                if (relays.Count == 0)
+                if (!string.IsNullOrWhiteSpace(selectedId))
+                    list.SelectedItem = relays.FirstOrDefault(x => x.Id == selectedId);
+                refreshStatus.Text = relays.Count == 0
+                    ? $"目录已刷新 · {DateTime.Now:HH:mm:ss} · 暂无可用节点"
+                    : $"目录已刷新 · {DateTime.Now:HH:mm:ss} · {relays.Count} 个可用节点";
+                if (showErrorDialog && relays.Count == 0)
                     MessageBox.Show(dialog, "OpenRung Broker 当前没有返回可用中继节点。请稍后刷新，或检查网络连接。",
                         "暂无可用节点", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(dialog, "获取 OpenRung 节点失败：\n" + ex.Message,
-                    "节点发现失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                refreshStatus.Text = $"更新失败 · {DateTime.Now:HH:mm:ss} · {ex.Message}";
+                if (showErrorDialog)
+                    MessageBox.Show(dialog, "获取 OpenRung 节点失败：\\n" + ex.Message,
+                        "节点发现失败", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
                 refresh.IsEnabled = true;
                 refresh.Content = "刷新节点";
+                refreshInProgress = false;
             }
         }
 
-        refresh.Click += async (_, _) => await RefreshNodesAsync();
+        var refreshTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMinutes(5)
+        };
+        refreshTimer.Tick += async (_, _) => await RefreshNodesAsync();
+        dialog.Closed += (_, _) => refreshTimer.Stop();
+
+        refresh.Click += async (_, _) => await RefreshNodesAsync(showErrorDialog: true);
         connect.Click += async (_, _) =>
         {
             if (list.SelectedItem is not OpenRungRelay selected)
@@ -1146,7 +1174,8 @@ public partial class MainWindow : Window
         };
         close.Click += (_, _) => dialog.Close();
 
-        await RefreshNodesAsync();
+        await RefreshNodesAsync(showErrorDialog: true);
+        refreshTimer.Start();
         dialog.ShowDialog();
     }
 
