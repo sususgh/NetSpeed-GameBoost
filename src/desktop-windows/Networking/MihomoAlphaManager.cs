@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -44,7 +43,7 @@ public sealed class MihomoAlphaManager : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.UserAgent.ParseAdd("NetSpeed-GameBoost/1.0 Mihomo-Alpha");
         using var response = await SubscriptionClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode is >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest)
+        if ((int)response.StatusCode is >= 300 and < 400)
             throw new InvalidOperationException("订阅服务器返回重定向。为避免订阅地址被转发到非预期主机，本次导入已停止。");
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is > MaximumProfileBytes)
