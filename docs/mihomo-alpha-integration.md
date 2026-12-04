@@ -10,7 +10,7 @@ NetSpeed GameBoost's Clash subscription mode uses the official Windows x64 binar
 - SHA-256: `b3633f9879a74cdd77ce24577a5dddf5dae72b6ac36d1127f2c8daf0ccb36509`
 - Runtime path in the installed application: `Mihomo/mihomo.exe`
 
-The Windows packaging workflow downloads this exact upstream asset, verifies its SHA-256 before extraction, bundles the runtime and upstream license, and executes `mihomo.exe -v` as a smoke test. Updating to a newer Alpha commit requires updating the commit, asset name, and verified digest together. The upstream project license is GPL-3.0; the package includes its license and a pointer to the exact corresponding source commit.
+The Windows packaging workflow downloads this exact upstream asset, verifies its SHA-256 before extraction, bundles the runtime and upstream license, and executes `mihomo.exe -v` as a smoke test. Updating to a newer Alpha commit requires updating the commit, asset name, and verified digest together. The upstream project is licensed under GPL-3.0; the installer must include the license and identify the exact corresponding source commit. The upstream project license is GPL-3.0; the package includes its license and a pointer to the exact corresponding source commit.
 
 ## Current desktop integration
 
