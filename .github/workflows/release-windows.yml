@@ -91,6 +91,28 @@ jobs:
       - name: Publish self-contained Windows x64 app
         run: dotnet publish ./src/desktop-windows/NetSpeed.GameBoost.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output ./artifacts/publish/win-x64
 
+      - name: Download and verify official Mihomo Alpha runtime
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "mihomo-windows-amd64-alpha-faf5a5e.zip"
+          $url = "https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha/mihomo-windows-amd64-alpha-faf5a5e.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $expected = "b3633f9879a74cdd77ce24577a5dddf5dae72b6ac36d1127f2c8daf0ccb36509"
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Mihomo Alpha archive SHA256 mismatch: $actual" }
+          $extract = Join-Path $env:RUNNER_TEMP "mihomo-alpha"
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $core = Get-ChildItem -Path $extract -Filter "mihomo.exe" -Recurse | Select-Object -First 1
+          if (!$core) { throw "mihomo.exe was not found in the verified upstream archive." }
+          $target = "./artifacts/publish/win-x64/Mihomo"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item (Join-Path $core.DirectoryName "*") $target -Recurse -Force
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/MetaCubeX/mihomo/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23/LICENSE" -OutFile (Join-Path $target "MIHOMO-LICENSE.txt")
+          $bundled = Join-Path $target "mihomo.exe"
+          if (!(Test-Path $bundled)) { throw "Mihomo runtime bundle is incomplete." }
+          & $bundled -v
+          if ($LASTEXITCODE -ne 0) { throw "Mihomo Alpha version smoke test failed." }
+          Write-Host "Bundled official MetaCubeX Mihomo Alpha commit faf5a5e0a2d72a31bac4de4f50e4f2250312fd23."
       - name: Verify published executable
         shell: pwsh
         run: |
@@ -180,6 +202,7 @@ jobs:
             $component = Join-Path $installDir "OpenRung\$name"
             if (!(Test-Path $component)) { throw "Installed OpenRung component missing: $component" }
           }
+          if (!(Test-Path (Join-Path $installDir "Mihomo\\mihomo.exe"))) { throw "Installed Mihomo Alpha runtime is missing." }
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw 'Uninstaller was not created.' }
           $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
