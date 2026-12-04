@@ -1104,7 +1104,22 @@ public partial class MainWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
+        var listHost = new Grid();
         var list = new ListView { Background = new SolidColorBrush(Color.FromRgb(16, 26, 43)), Foreground = Brushes.White };
+        var emptyState = new TextBlock
+        {
+            Text = "正在读取 OpenRung 签名节点目录…",
+            Foreground = Brushes.LightSteelBlue,
+            FontSize = 16,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(36),
+            IsHitTestVisible = false
+        };
+        listHost.Children.Add(list);
+        listHost.Children.Add(emptyState);
         var view = new GridView();
         view.Columns.Add(new GridViewColumn { Header = "节点", DisplayMemberBinding = new System.Windows.Data.Binding(nameof(OpenRungRelay.Name)), Width = 150 });
         view.Columns.Add(new GridViewColumn { Header = "地区", DisplayMemberBinding = new System.Windows.Data.Binding(nameof(OpenRungRelay.Location)), Width = 130 });
@@ -1113,7 +1128,7 @@ public partial class MainWindow : Window
         view.Columns.Add(new GridViewColumn { Header = "中继地址", DisplayMemberBinding = new System.Windows.Data.Binding(nameof(OpenRungRelay.Host)), Width = 190 });
         view.Columns.Add(new GridViewColumn { Header = "UDP 打洞", DisplayMemberBinding = new System.Windows.Data.Binding(nameof(OpenRungRelay.PunchCapable)), Width = 80 });
         list.View = view;
-        root.Children.Add(list);
+        root.Children.Add(listHost);
         dialog.Content = root;
 
         var refreshInProgress = false;
@@ -1125,21 +1140,34 @@ public partial class MainWindow : Window
             refresh.IsEnabled = false;
             refresh.Content = "正在获取…";
             refreshStatus.Text = "正在连接签名节点目录并检测延迟…";
+            emptyState.Visibility = Visibility.Visible;
+            emptyState.Text = "正在从 OpenRung 获取并验证实时节点…";
             try
             {
                 var relays = await _openRung.DiscoverAsync();
                 list.ItemsSource = relays;
                 if (!string.IsNullOrWhiteSpace(selectedId))
                     list.SelectedItem = relays.FirstOrDefault(x => x.Id == selectedId);
+                emptyState.Visibility = relays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (relays.Count == 0)
+                {
+                    emptyState.Text =
+                        "当前没有可用的 OpenRung 中继节点\\n\\n" +
+                        "目录请求已完成，但客户端没有得到可连接的候选节点。可能原因：公开目录暂时没有在线中继，" +
+                        "或候选节点未通过延迟/可用性探测。\\n\\n" +
+                        "这不是本地 TCP 测试节点；程序不会伪造节点。请稍后重试，或检查网络是否能访问 OpenRung。";
+                }
                 refreshStatus.Text = relays.Count == 0
-                    ? $"目录已刷新 · {DateTime.Now:HH:mm:ss} · 暂无可用节点"
+                    ? $"目录已刷新 · {DateTime.Now:HH:mm:ss} · 0 个可用节点"
                     : $"目录已刷新 · {DateTime.Now:HH:mm:ss} · {relays.Count} 个可用节点";
                 if (showErrorDialog && relays.Count == 0)
-                    MessageBox.Show(dialog, "OpenRung Broker 当前没有返回可用中继节点。请稍后刷新，或检查网络连接。",
-                        "暂无可用节点", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(dialog, emptyState.Text, "暂无可用节点", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
+                emptyState.Visibility = Visibility.Visible;
+                emptyState.Text = "节点目录读取失败\\n\\n" + ex.Message +
+                    "\\n\\n请检查 DNS、HTTPS/TLS 网络访问后重试。";
                 refreshStatus.Text = $"更新失败 · {DateTime.Now:HH:mm:ss} · {ex.Message}";
                 if (showErrorDialog)
                     MessageBox.Show(dialog, "获取 OpenRung 节点失败：\\n" + ex.Message,
