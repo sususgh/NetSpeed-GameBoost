@@ -50,6 +50,8 @@ public partial class MainWindow : Window
     private readonly MihomoAlphaManager _mihomo = new();
     private readonly Queue<(double Down, double Up)> _trafficHistory = new();
     private const int TrafficHistoryCapacity = 60;
+    private long _totalReceivedBytes;
+    private long _totalSentBytes;
 
     public MainWindow()
     {
@@ -692,6 +694,12 @@ public partial class MainWindow : Window
                 var upBps = Math.Max(0, sent - _lastSent) / seconds;
                 DownloadText.Text = FormatRate(downBps);
                 UploadText.Text = FormatRate(upBps);
+                TrafficDownloadRate.Text = FormatRate(downBps);
+                TrafficUploadRate.Text = FormatRate(upBps);
+                _totalReceivedBytes = Math.Max(0, _totalReceivedBytes + Math.Max(0, received - _lastReceived));
+                _totalSentBytes = Math.Max(0, _totalSentBytes + Math.Max(0, sent - _lastSent));
+                TrafficDownloadTotal.Text = "累计下载：" + FormatBytes(_totalReceivedBytes);
+                TrafficUploadTotal.Text = "累计上传：" + FormatBytes(_totalSentBytes);
                 _trafficHistory.Enqueue((downBps, upBps));
                 while (_trafficHistory.Count > TrafficHistoryCapacity)
                     _trafficHistory.Dequeue();
@@ -701,6 +709,11 @@ public partial class MainWindow : Window
             {
                 DownloadText.Text = "采样中…";
                 UploadText.Text = "采样中…";
+                TrafficDownloadRate.Text = "采样中…";
+                TrafficUploadRate.Text = "采样中…";
+                TrafficDownloadTotal.Text = "累计下载：0 B";
+                TrafficUploadTotal.Text = "累计上传：0 B";
+                TrafficScopeStatus.Text = "统计范围：本机活动网络接口汇总，尚非 VPN 专属流量。";
                 _hasSample = true;
             }
 
@@ -732,35 +745,71 @@ public partial class MainWindow : Window
 
     private void DrawTrafficChart()
     {
-        if (TrafficChart is null || TrafficFlowSummary is null)
-            return;
-
-        TrafficChart.Children.Clear();
+        if (DownloadWaveChart is null || UploadWaveChart is null) return;
         var samples = _trafficHistory.ToArray();
-        if (samples.Length < 2)
+        DrawTrafficWave(DownloadWaveChart, samples.Select(x => x.Down).ToArray(),
+            Color.FromRgb(111, 230, 168));
+        DrawTrafficWave(UploadWaveChart, samples.Select(x => x.Up).ToArray(),
+            Color.FromRgb(85, 201, 255));
+    }
+
+    private static void DrawTrafficWave(Canvas canvas, IReadOnlyList<double> values, Color color)
+    {
+        canvas.Children.Clear();
+        if (values.Count < 2 || canvas.ActualWidth < 2 || canvas.ActualHeight < 2) return;
+
+        var width = canvas.ActualWidth;
+        var height = canvas.ActualHeight;
+        var peak = Math.Max(1024d, values.Max());
+        var points = new Point[values.Count];
+        for (var i = 0; i < values.Count; i++)
         {
-            TrafficFlowSummary.Text = "正在收集实时流量样本…";
-            return;
+            var x = 3 + (width - 6) * i / Math.Max(1, values.Count - 1);
+            var normalized = Math.Clamp(values[i] / peak, 0, 1);
+            var y = height - 4 - normalized * (height - 10);
+            points[i] = new Point(x, y);
         }
 
-        var width = Math.Max(1, TrafficChart.ActualWidth);
-        var height = Math.Max(1, TrafficChart.ActualHeight);
-        var peak = Math.Max(1024d, samples.Max(sample => Math.Max(sample.Down, sample.Up)));
-        Point ToPoint(int index, double value) =>
-            new((width - 8) * index / Math.Max(1, samples.Length - 1) + 4,
-                height - 5 - (height - 10) * Math.Clamp(value / peak, 0, 1));
-
-        var downLine = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(39, 215, 242)), StrokeThickness = 2 };
-        var upLine = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(108, 155, 255)), StrokeThickness = 2 };
-        for (var i = 0; i < samples.Length; i++)
+        var area = new Polygon
         {
-            downLine.Points.Add(ToPoint(i, samples[i].Down));
-            upLine.Points.Add(ToPoint(i, samples[i].Up));
+            Points = new PointCollection(points.Concat(new[] { new Point(width - 3, height - 2), new Point(3, height - 2) })),
+            Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)),
+            StrokeThickness = 0
+        };
+        var line = new Polyline
+        {
+            Points = new PointCollection(points),
+            Stroke = new SolidColorBrush(color),
+            StrokeThickness = 2,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+        canvas.Children.Add(area);
+        canvas.Children.Add(line);
+        var latest = points[^1];
+        canvas.Children.Add(new Ellipse
+        {
+            Width = 6, Height = 6,
+            Fill = new SolidColorBrush(color),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = color, BlurRadius = 9, ShadowDepth = 0, Opacity = 0.8
+            },
+            Canvas.Left = latest.X - 3,
+            Canvas.Top = latest.Y - 3
+        });
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = Math.Max(0, bytes);
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
         }
-        TrafficChart.Children.Add(downLine);
-        TrafficChart.Children.Add(upLine);
-        var latest = samples[^1];
-        TrafficFlowSummary.Text = $"下载 {FormatRate(latest.Down)}   ·   上传 {FormatRate(latest.Up)}   ·   最近 {samples.Length} 秒";
+        return $"{value:0.##} {units[unit]}";
     }
 
     private void RefreshLanNodeAddressesButton_Click(object sender, RoutedEventArgs e) => RefreshLanNodeAddresses();
