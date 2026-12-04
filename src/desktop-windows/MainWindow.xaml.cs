@@ -892,6 +892,14 @@ public partial class MainWindow : Window
 
     private async Task ShowMihomoAlphaManagerAsync()
     {
+        if (IsFlClashRunning())
+        {
+            MessageBox.Show(this,
+                "检测到 FlClash 正在运行。FlClash 和本模块都使用 Mihomo 内核，请先退出 FlClash，避免代理端口、系统代理和 TUN 路由冲突。",
+                "Mihomo 内核冲突保护", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         var dialog = new Window
         {
             Title = "Clash 订阅 · Mihomo Alpha",
