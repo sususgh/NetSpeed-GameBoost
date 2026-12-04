@@ -24,7 +24,6 @@
         "throughputMbps": { "type": ["number", "null"], "minimum": 0 },
         "expiresUtc": { "type": ["string", "null"], "format": "date-time" }
       },
-      "additionalProperties": false
     },
     "vpnNode": {
       "allOf": [
