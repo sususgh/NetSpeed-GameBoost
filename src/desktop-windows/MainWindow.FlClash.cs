@@ -59,12 +59,12 @@ public partial class MainWindow
                 ?? throw new InvalidOperationException("Windows 未能创建 FlClash 进程。");
 
             MessageBox.Show(this,
-                "FlClash 桌面客户端已启动。它拥有独立窗口、配置、代理组、节点测速、系统代理和 TUN 管理。\\n\\n注意：FlClash 使用 Mihomo 内核；请勿同时运行本软件的 Clash Alpha 内核。",
+                "FlClash 桌面客户端已启动。它拥有独立窗口、配置、代理组、节点测速、系统代理和 TUN 管理。\n\n注意：FlClash 使用 Mihomo 内核；请勿同时运行本软件的 Clash Alpha 内核。",
                 "FlClash 已启动", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "启动 FlClash 失败：\\n" + ex.Message,
+            MessageBox.Show(this, "启动 FlClash 失败：\n" + ex.Message,
                 "FlClash 启动错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
