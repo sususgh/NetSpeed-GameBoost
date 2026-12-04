@@ -87,17 +87,20 @@ public sealed class OpenRungClientManager : IDisposable
 
         var rows = JsonSerializer.Deserialize<List<RelayRow>>(json,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
-        return rows.Select(row =>
-        {
-            var relay = row.Relay ?? throw new InvalidDataException("OpenRung 返回了无效节点记录。");
-            var country = string.Join(" ", new[] { relay.City, relay.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            var label = string.IsNullOrWhiteSpace(relay.Label) ? relay.Id : relay.Label;
-            return new OpenRungRelay(
-                relay.Id, label, string.IsNullOrWhiteSpace(country) ? relay.CountryCode : country,
-                relay.PublicHost, relay.PublicPort,
-                string.Equals(relay.NodeClass, "foundation", StringComparison.OrdinalIgnoreCase) ? "Foundation" : "Volunteer",
-                row.ProbeMs, relay.PunchCapable, relay.ExpiresAt);
-        }).ToArray();
+        var candidates = rows
+            .Where(row => row.Relay is not null)
+            .Select(row =>
+            {
+                var relay = row.Relay!;
+                var country = string.Join(" ", new[] { relay.City, relay.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                var label = string.IsNullOrWhiteSpace(relay.Label) ? relay.Id : relay.Label;
+                return new OpenRungRelay(
+                    relay.Id, label, string.IsNullOrWhiteSpace(country) ? relay.CountryCode : country,
+                    relay.PublicHost, relay.PublicPort,
+                    string.Equals(relay.NodeClass, "foundation", StringComparison.OrdinalIgnoreCase) ? "Foundation" : "Volunteer",
+                    row.ProbeMs is >= 0 ? row.ProbeMs : null, relay.PunchCapable, relay.ExpiresAt);
+            });
+        return OpenRungRelayFilter.Filter(candidates);
     }
 
     public async Task ConnectAsync(string? relayId = null, CancellationToken token = default)
