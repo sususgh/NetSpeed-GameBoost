@@ -176,6 +176,19 @@ jobs:
           & $core version
           if ($LASTEXITCODE -ne 0) { throw "Source-built sing-box version smoke test failed." }
           Write-Host "Built official SagerNet sing-box from pinned source commit 5909714498f0c77da4fa3e2376c18a6a3b91501d."
+          $wintunZip = Join-Path $env:RUNNER_TEMP "wintun-0.14.1.zip"
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile $wintunZip
+          $wintunHash = (Get-FileHash $wintunZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedWintunHash = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51"
+          if ($wintunHash -ne $expectedWintunHash) { throw "Wintun archive SHA-256 verification failed." }
+          $wintunExtract = Join-Path $env:RUNNER_TEMP "wintun-0.14.1"
+          Expand-Archive -Path $wintunZip -DestinationPath $wintunExtract -Force
+          $wintunDll = Join-Path $wintunExtract "wintun\bin\amd64\wintun.dll"
+          if (!(Test-Path $wintunDll)) { throw "Verified Wintun x64 DLL was not found in the official archive." }
+          Copy-Item $wintunDll (Join-Path $target "wintun.dll")
+          $wintunLicense = Join-Path $wintunExtract "wintun\LICENSE.txt"
+          if (Test-Path $wintunLicense) { Copy-Item $wintunLicense (Join-Path $target "WINTUN-LICENSE.txt") }
+          Write-Host "Bundled official Wintun 0.14.1 x64 DLL after SHA-256 verification."
 
       - name: Verify published executable
         shell: pwsh
