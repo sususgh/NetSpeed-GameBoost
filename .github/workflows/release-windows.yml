@@ -281,6 +281,7 @@ jobs:
           }
           if (!(Test-Path (Join-Path $installDir "Mihomo\mihomo.exe"))) { throw "Installed Mihomo Alpha runtime is missing." }
           if (!(Test-Path (Join-Path $installDir "SingBox\sing-box.exe"))) { throw "Installed sing-box Windows runtime is missing." }
+          if (!(Test-Path (Join-Path $installDir "SingBox\wintun.dll"))) { throw "Installed Wintun x64 DLL is missing." }
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw 'Uninstaller was not created.' }
           $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
