@@ -91,34 +91,45 @@ jobs:
       - name: Publish self-contained Windows x64 app
         run: dotnet publish ./src/desktop-windows/NetSpeed.GameBoost.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output ./artifacts/publish/win-x64
 
-      - name: Download and verify official Mihomo Alpha runtime
+      - name: Check out official Mihomo Alpha source
+        uses: actions/checkout@v4
+        with:
+          repository: MetaCubeX/mihomo
+          ref: faf5a5e0a2d72a31bac4de4f50e4f2250312fd23
+          path: third_party/mihomo
+
+      - name: Build official Mihomo Alpha from source
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP "mihomo-windows-amd64-alpha-faf5a5e.zip"
-          $url = "https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha/mihomo-windows-amd64-alpha-faf5a5e.zip"
-          Invoke-WebRequest -Uri $url -OutFile $archive
-          $expected = "b3633f9879a74cdd77ce24577a5dddf5dae72b6ac36d1127f2c8daf0ccb36509"
-          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $expected) { throw "Mihomo Alpha archive SHA256 mismatch: $actual" }
-          $extract = Join-Path $env:RUNNER_TEMP "mihomo-alpha"
-          Expand-Archive -Path $archive -DestinationPath $extract -Force
-          $core = Get-ChildItem -Path $extract -Filter "mihomo.exe" -Recurse | Select-Object -First 1
-          if (!$core) { throw "mihomo.exe was not found in the verified upstream archive." }
+          Push-Location "./third_party/mihomo"
+          go mod download
+          if ($LASTEXITCODE -ne 0) { throw "Mihomo Alpha Go module download failed." }
+          $env:CGO_ENABLED = "0"
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          $env:GOAMD64 = "v1"
+          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd_HH:mm:ss")
+          $ldflags = "-X github.com/metacubex/mihomo/constant.Version=alpha-faf5a5e -X github.com/metacubex/mihomo/constant.BuildTime=$buildTime -w -s -buildid="
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE/artifacts/publish/win-x64/Mihomo" | Out-Null
+          go build -tags with_gvisor -trimpath -ldflags $ldflags -o "$env:GITHUB_WORKSPACE/artifacts/publish/win-x64/Mihomo/mihomo.exe" .
+          if ($LASTEXITCODE -ne 0) { throw "Building Mihomo Alpha from source failed: $LASTEXITCODE" }
+          Pop-Location
           $target = "./artifacts/publish/win-x64/Mihomo"
-          New-Item -ItemType Directory -Force $target | Out-Null
-          Copy-Item (Join-Path $core.DirectoryName "*") $target -Recurse -Force
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/MetaCubeX/mihomo/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23/LICENSE" -OutFile (Join-Path $target "MIHOMO-LICENSE.txt")
+          Copy-Item "./third_party/mihomo/LICENSE" (Join-Path $target "MIHOMO-LICENSE.txt")
+          git -C third_party/mihomo archive --format=zip --output "$target/mihomo-source-faf5a5e.zip" faf5a5e0a2d72a31bac4de4f50e4f2250312fd23
+          if ($LASTEXITCODE -ne 0) { throw "Could not package corresponding Mihomo source code." }
           @(
-            "Mihomo is distributed under GNU GPL version 3.0.",
-            "Corresponding upstream source commit:",
-            "https://github.com/MetaCubeX/mihomo/tree/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23",
-            "Upstream project: https://github.com/MetaCubeX/mihomo"
-          ) | Set-Content -Path (Join-Path $target "MIHOMO-SOURCE-CODE.txt") -Encoding utf8
+            "This executable was built from source; it was not copied from an upstream binary release.",
+            "Upstream: https://github.com/MetaCubeX/mihomo/tree/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23",
+            "Branch: Alpha",
+            "Target: Windows amd64 GOAMD64=v1, CGO_ENABLED=0, build tag with_gvisor",
+            "License: GPL-3.0; corresponding source is included in mihomo-source-faf5a5e.zip."
+          ) | Set-Content -Path (Join-Path $target "MIHOMO-BUILD-INFO.txt") -Encoding utf8
           $bundled = Join-Path $target "mihomo.exe"
-          if (!(Test-Path $bundled)) { throw "Mihomo runtime bundle is incomplete." }
+          if (!(Test-Path $bundled)) { throw "Source-built Mihomo runtime is missing." }
           & $bundled -v
-          if ($LASTEXITCODE -ne 0) { throw "Mihomo Alpha version smoke test failed." }
-          Write-Host "Bundled official MetaCubeX Mihomo Alpha commit faf5a5e0a2d72a31bac4de4f50e4f2250312fd23."
+          if ($LASTEXITCODE -ne 0) { throw "Source-built Mihomo Alpha version smoke test failed." }
+          Write-Host "Built official MetaCubeX Mihomo Alpha from source commit faf5a5e0a2d72a31bac4de4f50e4f2250312fd23."
       - name: Verify published executable
         shell: pwsh
         run: |
