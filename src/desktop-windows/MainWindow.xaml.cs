@@ -1541,7 +1541,7 @@ public partial class MainWindow : Window
                     new GradientStop(Color.FromRgb(31, 91, 126), 0),
                     new GradientStop(Color.FromRgb(12, 42, 72), 0.62),
                     new GradientStop(Color.FromRgb(5, 19, 38), 1)
-                }, new Point(0.34, 0.28), 0.72),
+                }, new Point(0.34, 0.28), 0.72, 0.72),
             Stroke = new SolidColorBrush(Color.FromRgb(55, 188, 220)),
             StrokeThickness = 1.5,
             IsHitTestVisible = false
@@ -1647,8 +1647,8 @@ public partial class MainWindow : Window
             ? Color.FromRgb(101, 230, 194)
             : Color.FromRgb(255, 195, 106), 10);
 
-        var sequence = _openRungVisualPhase * 3.0;
-        var activeLeg = Math.Min(2, (int)sequence);
+        var sequence = _openRungVisualPhase * 2.0;
+        var activeLeg = Math.Min(1, (int)sequence);
         var localPhase = sequence - activeLeg;
         var points = new[] { source, broker, relay };
         var pulseStart = points[activeLeg];
