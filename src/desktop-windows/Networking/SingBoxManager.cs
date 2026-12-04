@@ -140,7 +140,10 @@ public sealed class SingBoxManager : IDisposable
             process.Exited += (_, _) =>
             {
                 if (ReferenceEquals(_process, process))
+                {
                     _process = null;
+                    process.Dispose();
+                }
             };
 
             if (!process.Start())
