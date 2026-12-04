@@ -252,7 +252,7 @@ jobs:
           Copy-Item (Join-Path $source "LICENSE") (Join-Path $target "FLCLASH-LICENSE.txt")
           Copy-Item (Join-Path $source "README.md") (Join-Path $target "FLCLASH-README.md")
           $sourceArchive = Join-Path $target "flclash-source-deba70d.zip"
-          tar.exe --exclude=.git -a -c -f $sourceArchive -C $source .
+          tar.exe --exclude=.git --exclude=.dart_tool --exclude=build --exclude=dist --exclude=.flutter-plugins --exclude=.flutter-plugins-dependencies -a -c -f $sourceArchive -C $source .
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $sourceArchive)) {
             throw "Could not package FlClash source including checked-out submodules."
           }
@@ -359,6 +359,10 @@ jobs:
           if (!(Test-Path (Join-Path $installDir "Mihomo\mihomo.exe"))) { throw "Installed Mihomo Alpha runtime is missing." }
           if (!(Test-Path (Join-Path $installDir "SingBox\sing-box.exe"))) { throw "Installed sing-box Windows runtime is missing." }
           if (!(Test-Path (Join-Path $installDir "SingBox\wintun.dll"))) { throw "Installed Wintun x64 DLL is missing." }
+          if (!(Test-Path (Join-Path $installDir "FlClash\FlClash.exe"))) { throw "Installed FlClash desktop executable is missing." }
+          if (!(Test-Path (Join-Path $installDir "FlClash\FlClashHelperService.exe"))) { throw "Installed FlClash helper service is missing." }
+          if (!(Test-Path (Join-Path $installDir "FlClash\FLCLASH-LICENSE.txt"))) { throw "FlClash GPL license notice is missing." }
+          if (!(Test-Path (Join-Path $installDir "FlClash\flclash-source-deba70d.zip"))) { throw "FlClash corresponding source archive is missing." }
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw 'Uninstaller was not created.' }
           $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
