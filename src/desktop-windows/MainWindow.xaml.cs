@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private PhoneRelayMode _selectedPhoneRelayMode = PhoneRelayMode.AllPhoneTraffic;
     private readonly LanNodeHost _lanNodeHost = new();
     private readonly OpenRungClientManager _openRung = new();
+    private readonly MihomoAlphaManager _mihomo = new();
     private readonly Queue<(double Down, double Up)> _trafficHistory = new();
     private const int TrafficHistoryCapacity = 60;
 
@@ -60,12 +61,13 @@ public partial class MainWindow : Window
         });
         Closing += async (_, args) =>
         {
-            if (_allowCloseAfterVpnStop || !_openRung.IsRunning) return;
+            if (_allowCloseAfterVpnStop || (!_openRung.IsRunning && !_mihomo.IsRunning)) return;
             args.Cancel = true;
             try
             {
-                VpnStatusText.Text = "正在安全关闭 VPN…";
-                await _openRung.StopAsync();
+                VpnStatusText.Text = "正在安全关闭网络隧道…";
+                if (_openRung.IsRunning) await _openRung.StopAsync();
+                if (_mihomo.IsRunning) await _mihomo.StopAsync();
                 _allowCloseAfterVpnStop = true;
                 Close();
             }
@@ -108,6 +110,7 @@ public partial class MainWindow : Window
             _networkHealthCts?.Cancel();
             _lanNodeHost.Dispose();
             _openRung.Dispose();
+            _mihomo.Dispose();
             _networkHealthCts?.Dispose();
             _routeAnalysisCts?.Cancel();
             _routeAnalysisCts?.Dispose();
@@ -879,6 +882,151 @@ public partial class MainWindow : Window
         {
             PhoneRelayStatus.Text = $"热点检测失败：{ex.Message}";
         }
+    }
+
+
+    private async void ClashAlphaNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ShowMihomoAlphaManagerAsync();
+    }
+
+    private async Task ShowMihomoAlphaManagerAsync()
+    {
+        var dialog = new Window
+        {
+            Title = "Clash 订阅 · Mihomo Alpha",
+            Width = 700,
+            Height = 390,
+            MinWidth = 620,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this,
+            Background = new SolidColorBrush(Color.FromRgb(11, 19, 34)),
+            Foreground = Brushes.White
+        };
+
+        var root = new StackPanel { Margin = new Thickness(18) };
+        root.Children.Add(new TextBlock
+        {
+            Text = "官方 MetaCubeX Mihomo Alpha 内核 · 独立于 VPN / V2Ray / 游戏加速",
+            Foreground = Brushes.LightSteelBlue,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
+        root.Children.Add(new TextBlock { Text = "Clash / Mihomo HTTPS 订阅地址", Foreground = Brushes.LightGray });
+        var urlInput = new TextBox
+        {
+            Height = 34,
+            Margin = new Thickness(0, 6, 0, 10),
+            Padding = new Thickness(8, 5, 8, 5),
+            Background = new SolidColorBrush(Color.FromRgb(20, 40, 58)),
+            Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(49, 81, 107))
+        };
+        root.Children.Add(urlInput);
+        var profiles = new ComboBox
+        {
+            Height = 34,
+            DisplayMemberPath = nameof(MihomoProfile.Name),
+            Background = new SolidColorBrush(Color.FromRgb(20, 40, 58)),
+            Foreground = Brushes.White,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        root.Children.Add(profiles);
+        var status = new TextBlock
+        {
+            Text = "订阅仅保存在本机；导入后会先调用 Mihomo Alpha 自身进行配置检查。",
+            Foreground = Brushes.LightSteelBlue,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 48
+        };
+        root.Children.Add(status);
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+        var import = new Button { Content = "导入 / 更新订阅", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
+        var refresh = new Button { Content = "刷新列表", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
+        var connect = new Button { Content = "启动所选配置", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
+        var stop = new Button { Content = "停止内核", Padding = new Thickness(12, 8, 12, 8) };
+        buttons.Children.Add(import);
+        buttons.Children.Add(refresh);
+        buttons.Children.Add(connect);
+        buttons.Children.Add(stop);
+        root.Children.Add(buttons);
+        root.Children.Add(new TextBlock
+        {
+            Text = "说明：当前接入的是 Mihomo Alpha 核心进程与订阅配置校验。系统代理、TUN 接管和局域网共享不会被静默开启；需要在后续专门的权限与路由流程中明确授权。",
+            Foreground = Brushes.Khaki,
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 14, 0, 0)
+        });
+        dialog.Content = root;
+
+        void RefreshProfiles()
+        {
+            var selected = profiles.SelectedItem as MihomoProfile;
+            var items = _mihomo.GetProfiles();
+            profiles.ItemsSource = items;
+            profiles.SelectedItem = items.FirstOrDefault(p => p.FilePath == selected?.FilePath) ?? items.FirstOrDefault();
+            status.Text = _mihomo.IsRunning
+                ? "Mihomo Alpha 内核正在运行。"
+                : $"本机已有 {items.Count} 个 Clash 配置。";
+        }
+
+        import.Click += async (_, _) =>
+        {
+            import.IsEnabled = false;
+            try
+            {
+                status.Text = "正在通过 HTTPS 下载订阅…";
+                var profile = await _mihomo.ImportSubscriptionAsync(urlInput.Text);
+                status.Text = "订阅已导入，正在执行 Mihomo Alpha 配置校验…";
+                await _mihomo.ValidateProfileAsync(profile);
+                RefreshProfiles();
+                profiles.SelectedItem = _mihomo.GetProfiles().FirstOrDefault(p => p.FilePath == profile.FilePath);
+                status.Text = "订阅导入成功，Mihomo Alpha 配置检查通过。";
+            }
+            catch (Exception ex)
+            {
+                status.Text = "导入失败：" + ex.Message;
+            }
+            finally { import.IsEnabled = true; }
+        };
+        refresh.Click += (_, _) => RefreshProfiles();
+        connect.Click += async (_, _) =>
+        {
+            if (profiles.SelectedItem is not MihomoProfile selected)
+            {
+                status.Text = "请先导入并选择一个 Clash 配置。";
+                return;
+            }
+            connect.IsEnabled = false;
+            try
+            {
+                status.Text = "正在校验并启动 Mihomo Alpha…";
+                await _mihomo.StartAsync(selected);
+                status.Text = "Mihomo Alpha 已启动。代理端口与规则由当前配置文件决定；本程序尚未自动修改 Windows 系统代理。";
+            }
+            catch (Exception ex) { status.Text = "启动失败：" + ex.Message; }
+            finally { connect.IsEnabled = true; }
+        };
+        stop.Click += async (_, _) =>
+        {
+            stop.IsEnabled = false;
+            try
+            {
+                await _mihomo.StopAsync();
+                status.Text = "Mihomo Alpha 已停止。";
+            }
+            catch (Exception ex) { status.Text = "停止失败：" + ex.Message; }
+            finally { stop.IsEnabled = true; }
+        };
+
+        RefreshProfiles();
+        dialog.ShowDialog();
     }
 
     private void ControlCenterNavButton_Click(object sender, RoutedEventArgs e)
