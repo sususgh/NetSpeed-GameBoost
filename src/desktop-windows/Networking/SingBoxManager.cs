@@ -328,7 +328,9 @@ public sealed class SingBoxManager : IDisposable
                    b[0] == 172 && b[1] is >= 16 and <= 31 ||
                    b[0] == 192 && b[1] == 168;
         }
-        return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal;
+        var ipv6 = address.GetAddressBytes();
+        var uniqueLocal = ipv6.Length == 16 && (ipv6[0] & 0xfe) == 0xfc;
+        return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || uniqueLocal;
     }
 
     private static HttpClient CreateSubscriptionClient()
