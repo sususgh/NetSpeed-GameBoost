@@ -175,22 +175,23 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <TextBlock Text="GLOBAL ROUTE TOPOLOGY" FontSize="11" Foreground="#8CA4BD"/>
-                            <TextBlock DockPanel.Dock="Right" Text="TOPOLOGY PREVIEW" FontSize="10" Foreground="#27D7F2"/>
+                            <TextBlock Text="OPENRUNG GLOBAL RELAY" FontSize="11" Foreground="#8CA4BD"/>
+                            <TextBlock DockPanel.Dock="Right" Text="LIVE GLOBE · RELAY STATUS" FontSize="10" Foreground="#27D7F2"/>
                         </DockPanel>
-                        <Grid Grid.Row="1" Margin="0,12">
-                            <Ellipse Width="300" Height="300" Stroke="#1C6686" StrokeThickness="1" Opacity="0.7"/>
-                            <Ellipse Width="230" Height="230" Stroke="#17607C" StrokeThickness="1" Opacity="0.55"/>
-                            <Ellipse Width="160" Height="160" Stroke="#27D7F2" StrokeThickness="1" Opacity="0.35"/>
-                            <Ellipse Width="12" Height="12" Fill="#27D7F2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <Path Stroke="#27D7F2" StrokeThickness="2" Opacity="0.8" Data="M 170,180 C 260,70 350,280 470,145"/>
-                            <Path Stroke="#6C7CFF" StrokeThickness="1.5" Opacity="0.8" Data="M 170,180 Q 320,330 500,190"/>
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,190,0,0">
-                                <TextBlock Text="NETWORK CORE" FontSize="10" Foreground="#8CA4BD" HorizontalAlignment="Center"/>
-                                <TextBlock Text="等待节点接入" FontSize="18" Foreground="#27D7F2" FontWeight="SemiBold"/>
-                            </StackPanel>
+                        <Grid Grid.Row="1" Margin="0,8,0,4" ClipToBounds="True">
+                            <Canvas x:Name="OpenRungGlobeCanvas" MinHeight="300" Background="Transparent" SizeChanged="OpenRungGlobeCanvas_SizeChanged"/>
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#12243A" BorderBrush="#24506C" BorderThickness="1" CornerRadius="10" Padding="10,7" Margin="8">
+                                <StackPanel>
+                                    <TextBlock Text="OPENRUNG NETWORK" FontSize="9" Foreground="#8CA4BD"/>
+                                    <TextBlock x:Name="OpenRungGlobeStatus" Text="等待中继发现" FontSize="15" FontWeight="SemiBold" Foreground="#58DDF5" Margin="0,3,0,0"/>
+                                    <TextBlock x:Name="OpenRungGlobeDetail" Text="正在等待实时节点目录" FontSize="10" Foreground="#B6CCDD" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#101A2B" BorderBrush="#20364D" BorderThickness="1" CornerRadius="8" Padding="8,5" Margin="8">
+                                <TextBlock Text="路径动画为连接流程示意 · 非精确地理坐标" FontSize="9" Foreground="#8CA4BD"/>
+                            </Border>
                         </Grid>
-                        <TextBlock Grid.Row="2" Text="拓扑示意图为界面占位；接入真实节点后才显示节点状态与线路。" Foreground="#8CA4BD" FontSize="10" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Row="2" Text="地球脉冲按“本机 → OpenRung Broker → 共享中继”逐级点亮；连接状态和候选数量来自客户端实际状态。" Foreground="#8CA4BD" FontSize="10" TextWrapping="Wrap"/>
                     </Grid>
                 </Border>
 
