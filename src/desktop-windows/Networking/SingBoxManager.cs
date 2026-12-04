@@ -188,7 +188,29 @@ public sealed class SingBoxManager : IDisposable
                 catch (OperationCanceledException)
                 {
                     if (cancellationToken.IsCancellationRequested) throw;
-                    try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                    try
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                    catch (System.ComponentModel.Win32Exception)
+                    {
+                        // A TUN profile is elevated. If the desktop process cannot terminate it,
+                        // request an elevated taskkill and let Windows show the UAC consent prompt.
+                        var killerInfo = new ProcessStartInfo
+                        {
+                            FileName = "taskkill.exe",
+                            Arguments = $"/PID {process.Id} /T /F",
+                            UseShellExecute = true,
+                            Verb = "runas",
+                            CreateNoWindow = true
+                        };
+                        using var killer = Process.Start(killerInfo)
+                            ?? throw new InvalidOperationException("无法启动管理员权限的进程清理工具。");
+                        await killer.WaitForExitAsync(cancellationToken);
+                        if (killer.ExitCode != 0)
+                            throw new InvalidOperationException("管理员权限的进程清理失败。");
+                    }
+                    catch (InvalidOperationException) when (process.HasExited) { }
                     await process.WaitForExitAsync(cancellationToken);
                 }
             }
