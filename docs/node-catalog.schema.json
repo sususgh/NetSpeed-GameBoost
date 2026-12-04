@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/netspeed/node-catalog.schema.json",
+  "title": "NetSpeed GameBoost provider node",
+  "oneOf": [
+    { "$ref": "#/$defs/vpnNode" },
+    { "$ref": "#/$defs/gameRelayNode" }
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": ["providerId", "nodeId", "displayName", "region", "endpoint", "protocol", "lastVerifiedUtc"],
+      "properties": {
+        "providerId": { "type": "string", "minLength": 1 },
+        "nodeId": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "region": { "type": "string", "minLength": 1 },
+        "endpoint": { "type": "string", "minLength": 1 },
+        "protocol": { "type": "string", "minLength": 1 },
+        "lastVerifiedUtc": { "type": "string", "format": "date-time" },
+        "latencyMs": { "type": ["number", "null"], "minimum": 0 },
+        "jitterMs": { "type": ["number", "null"], "minimum": 0 },
+        "packetLossPercent": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "throughputMbps": { "type": ["number", "null"], "minimum": 0 },
+        "expiresUtc": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "vpnNode": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["catalog", "fullTunnel"],
+          "properties": {
+            "catalog": { "const": "vpn" },
+            "fullTunnel": { "const": true }
+          }
+        }
+      ]
+    },
+    "gameRelayNode": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["catalog", "tcpForwarding", "udpForwarding", "gameRegions", "qualified"],
+          "properties": {
+            "catalog": { "const": "game-relay" },
+            "tcpForwarding": { "const": true },
+            "udpForwarding": { "const": true },
+            "gameRegions": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "qualified": { "const": true }
+          }
+        }
+      ]
+    }
+  }
+}
