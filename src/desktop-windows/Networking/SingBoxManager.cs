@@ -113,14 +113,16 @@ public sealed class SingBoxManager : IDisposable
 
             await ValidateProfileAsync(profile, cancellationToken);
             Directory.CreateDirectory(_dataRoot);
+            var requiresElevation = HasTunInbound(profile.FilePath);
             var info = new ProcessStartInfo
             {
                 FileName = CorePath,
                 WorkingDirectory = Path.GetDirectoryName(profile.FilePath)!,
-                UseShellExecute = false,
+                UseShellExecute = requiresElevation,
+                Verb = requiresElevation ? "runas" : string.Empty,
                 CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardOutput = !requiresElevation,
+                RedirectStandardError = !requiresElevation
             };
             info.ArgumentList.Add("run");
             info.ArgumentList.Add("-D");
@@ -130,8 +132,11 @@ public sealed class SingBoxManager : IDisposable
 
             var process = new Process { StartInfo = info, EnableRaisingEvents = true };
             // Drain output to prevent a full pipe, but deliberately do not persist secrets from core logs.
-            process.OutputDataReceived += (_, _) => { };
-            process.ErrorDataReceived += (_, _) => { };
+            if (!requiresElevation)
+            {
+                process.OutputDataReceived += (_, _) => { };
+                process.ErrorDataReceived += (_, _) => { };
+            }
             process.Exited += (_, _) =>
             {
                 if (ReferenceEquals(_process, process))
@@ -141,8 +146,11 @@ public sealed class SingBoxManager : IDisposable
             if (!process.Start())
                 throw new InvalidOperationException("sing-box 内核启动失败。");
 
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
+            if (!requiresElevation)
+            {
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+            }
             await Task.Delay(1000, cancellationToken);
             if (process.HasExited)
             {
@@ -222,6 +230,19 @@ public sealed class SingBoxManager : IDisposable
         }
         // Output is intentionally discarded by callers; it can contain credentials.
         return (process.ExitCode, string.Empty);
+    }
+
+    private static bool HasTunInbound(string profilePath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes(profilePath));
+        if (!document.RootElement.TryGetProperty("inbounds", out var inbounds) ||
+            inbounds.ValueKind != JsonValueKind.Array)
+            return false;
+        return inbounds.EnumerateArray().Any(inbound =>
+            inbound.ValueKind == JsonValueKind.Object &&
+            inbound.TryGetProperty("type", out var type) &&
+            type.ValueKind == JsonValueKind.String &&
+            string.Equals(type.GetString(), "tun", StringComparison.OrdinalIgnoreCase));
     }
 
     private void EnsureManagedProfile(SingBoxProfile profile)
