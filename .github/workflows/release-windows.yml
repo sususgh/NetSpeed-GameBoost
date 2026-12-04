@@ -108,6 +108,12 @@ jobs:
           New-Item -ItemType Directory -Force $target | Out-Null
           Copy-Item (Join-Path $core.DirectoryName "*") $target -Recurse -Force
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/MetaCubeX/mihomo/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23/LICENSE" -OutFile (Join-Path $target "MIHOMO-LICENSE.txt")
+          @(
+            "Mihomo is distributed under GNU GPL version 3.0.",
+            "Corresponding upstream source commit:",
+            "https://github.com/MetaCubeX/mihomo/tree/faf5a5e0a2d72a31bac4de4f50e4f2250312fd23",
+            "Upstream project: https://github.com/MetaCubeX/mihomo"
+          ) | Set-Content -Path (Join-Path $target "MIHOMO-SOURCE-CODE.txt") -Encoding utf8
           $bundled = Join-Path $target "mihomo.exe"
           if (!(Test-Path $bundled)) { throw "Mihomo runtime bundle is incomplete." }
           & $bundled -v
