@@ -52,6 +52,9 @@ public partial class MainWindow : Window
     private const int TrafficHistoryCapacity = 60;
     private long _totalReceivedBytes;
     private long _totalSentBytes;
+    private readonly DispatcherTimer _openRungVisualTimer = new() { Interval = TimeSpan.FromMilliseconds(45) };
+    private double _openRungVisualPhase;
+    private int _openRungRelayCount;
 
     public MainWindow()
     {
@@ -80,12 +83,19 @@ public partial class MainWindow : Window
             }
         };
         _timer.Tick += (_, _) => UpdateNetworkStats();
+        _openRungVisualTimer.Tick += (_, _) =>
+        {
+            _openRungVisualPhase = (_openRungVisualPhase + 0.045) % 1.0;
+            DrawOpenRungGlobe();
+        };
         _connectionMonitorTimer.Tick += async (_, _) => await PollGameConnectionsAsync();
         _networkHealthTimer.Tick += async (_, _) => await PollNetworkHealthAsync();
         Loaded += async (_, _) =>
         {
             UpdateNetworkStats();
             RefreshLanNodeAddresses();
+            DrawOpenRungGlobe();
+            _openRungVisualTimer.Start();
             _timer.Start();
             await InitializeProfilesAsync();
             var launchArgs = Environment.GetCommandLineArgs();
@@ -106,6 +116,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _timer.Stop();
+            _openRungVisualTimer.Stop();
             _profileTimer.Stop();
             _connectionMonitorTimer.Stop();
             _networkHealthTimer.Stop();
@@ -1203,6 +1214,7 @@ public partial class MainWindow : Window
             try
             {
                 await _openRung.StopAsync();
+                UpdateOpenRungGlobeStatus();
                 VpnStatusText.Text = "已断开 · 系统路由已恢复";
                 MessageBox.Show("OpenRung VPN 已安全断开。", "VPN", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -1244,6 +1256,7 @@ public partial class MainWindow : Window
         try
         {
             await _openRung.ConnectAsync(relayId);
+            UpdateOpenRungGlobeStatus();
             VpnStatusText.Text = "已连接 · OpenRung 全局 TUN";
             MessageBox.Show("OpenRung VPN 已连接。全设备流量正在通过所选中继隧道。", "VPN 已连接",
                 MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1350,6 +1363,8 @@ public partial class MainWindow : Window
             try
             {
                 var relays = await _openRung.DiscoverAsync();
+                _openRungRelayCount = relays.Count;
+                UpdateOpenRungGlobeStatus();
                 list.ItemsSource = relays;
                 if (!string.IsNullOrWhiteSpace(selectedId))
                     list.SelectedItem = relays.FirstOrDefault(x => x.Id == selectedId);
@@ -1463,6 +1478,212 @@ public partial class MainWindow : Window
             dialog.DialogResult = true;
         };
         return dialog.ShowDialog() == true ? selector.SelectedItem as string : null;
+    }
+
+    private void OpenRungGlobeCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        DrawOpenRungGlobe();
+    }
+
+    private void UpdateOpenRungGlobeStatus()
+    {
+        if (_openRung.IsRunning)
+        {
+            OpenRungGlobeStatus.Text = "共享中继已连接";
+            OpenRungGlobeStatus.Foreground = new SolidColorBrush(Color.FromRgb(101, 230, 194));
+            OpenRungGlobeDetail.Text = _openRungRelayCount > 0
+                ? $"目录中发现 {_openRungRelayCount} 个候选中继 · 隧道运行中"
+                : "OpenRung 全局隧道运行中";
+        }
+        else
+        {
+            OpenRungGlobeStatus.Text = _openRungRelayCount > 0 ? "发现可用中继" : "等待中继发现";
+            OpenRungGlobeStatus.Foreground = new SolidColorBrush(Color.FromRgb(88, 221, 245));
+            OpenRungGlobeDetail.Text = _openRungRelayCount > 0
+                ? $"实时目录返回 {_openRungRelayCount} 个候选中继"
+                : "点击 RELAY 刷新 OpenRung 实时目录";
+        }
+    }
+
+    private void DrawOpenRungGlobe()
+    {
+        if (OpenRungGlobeCanvas is null) return;
+        var canvas = OpenRungGlobeCanvas;
+        var width = Math.Max(360, canvas.ActualWidth);
+        var height = Math.Max(280, canvas.ActualHeight);
+        canvas.Children.Clear();
+
+        var cx = width * 0.54;
+        var cy = height * 0.53;
+        var radius = Math.Min(height * 0.39, width * 0.25);
+        radius = Math.Max(78, radius);
+
+        var glow = new Ellipse
+        {
+            Width = radius * 2.45,
+            Height = radius * 2.45,
+            Fill = new RadialGradientBrush(
+                Color.FromArgb(48, 39, 215, 242),
+                Color.FromArgb(0, 39, 215, 242)),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(glow, cx - glow.Width / 2);
+        Canvas.SetTop(glow, cy - glow.Height / 2);
+        canvas.Children.Add(glow);
+
+        var globe = new Ellipse
+        {
+            Width = radius * 2,
+            Height = radius * 2,
+            Fill = new RadialGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromRgb(31, 91, 126), 0),
+                    new GradientStop(Color.FromRgb(12, 42, 72), 0.62),
+                    new GradientStop(Color.FromRgb(5, 19, 38), 1)
+                }, new Point(0.34, 0.28), 0.72),
+            Stroke = new SolidColorBrush(Color.FromRgb(55, 188, 220)),
+            StrokeThickness = 1.5,
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(globe, cx - radius);
+        Canvas.SetTop(globe, cy - radius);
+        canvas.Children.Add(globe);
+
+        void AddEllipse(double w, double h, double opacity, double thickness = 1)
+        {
+            var shape = new Ellipse
+            {
+                Width = w, Height = h,
+                Stroke = new SolidColorBrush(Color.FromArgb((byte)(opacity * 255), 91, 205, 230)),
+                StrokeThickness = thickness,
+                Fill = Brushes.Transparent,
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(shape, cx - w / 2);
+            Canvas.SetTop(shape, cy - h / 2);
+            canvas.Children.Add(shape);
+        }
+        AddEllipse(radius * 1.98, radius * 0.72, 0.34);
+        AddEllipse(radius * 1.98, radius * 1.35, 0.28);
+        AddEllipse(radius * 0.78, radius * 1.98, 0.36);
+        AddEllipse(radius * 1.42, radius * 1.98, 0.28);
+
+        var equator = new Line
+        {
+            X1 = cx - radius * 0.94, X2 = cx + radius * 0.94,
+            Y1 = cy, Y2 = cy,
+            Stroke = new SolidColorBrush(Color.FromArgb(70, 91, 205, 230)),
+            StrokeThickness = 1
+        };
+        canvas.Children.Add(equator);
+
+        var source = new Point(cx - radius * 1.95, cy + radius * 0.42);
+        var broker = new Point(cx - radius * 0.95, cy - radius * 1.28);
+        var relay = new Point(cx + radius * 1.55, cy - radius * 0.12);
+
+        void AddRoute(Point start, Point end, byte alpha, double thickness)
+        {
+            var dx = end.X - start.X;
+            var dy = end.Y - start.Y;
+            var geometry = new PathGeometry();
+            var figure = new PathFigure { StartPoint = start };
+            figure.Segments.Add(new BezierSegment(
+                new Point(start.X + dx * 0.32, start.Y + dy * 0.05 - radius * 0.42),
+                new Point(start.X + dx * 0.72, start.Y + dy * 0.95 - radius * 0.42),
+                end, true));
+            geometry.Figures.Add(figure);
+            canvas.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = geometry,
+                Stroke = new SolidColorBrush(Color.FromArgb(alpha, 55, 210, 242)),
+                StrokeThickness = thickness,
+                StrokeDashArray = new DoubleCollection { 3, 5 },
+                IsHitTestVisible = false
+            });
+        }
+        AddRoute(source, broker, 180, 1.6);
+        AddRoute(broker, relay, 190, 1.8);
+
+        void AddNode(Point point, string label, Color color, double size)
+        {
+            var halo = new Ellipse
+            {
+                Width = size * 3.2, Height = size * 3.2,
+                Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)),
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(halo, point.X - halo.Width / 2);
+            Canvas.SetTop(halo, point.Y - halo.Height / 2);
+            canvas.Children.Add(halo);
+            var dot = new Ellipse
+            {
+                Width = size, Height = size,
+                Fill = new SolidColorBrush(color),
+                Stroke = Brushes.White,
+                StrokeThickness = 0.8,
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(dot, point.X - size / 2);
+            Canvas.SetTop(dot, point.Y - size / 2);
+            canvas.Children.Add(dot);
+            var caption = new TextBlock
+            {
+                Text = label,
+                Foreground = new SolidColorBrush(color),
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = color, BlurRadius = 9, ShadowDepth = 0, Opacity = 0.65 },
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(caption, point.X - 30);
+            Canvas.SetTop(caption, point.Y + size + 6);
+            canvas.Children.Add(caption);
+        }
+
+        AddNode(source, "DEVICE", Color.FromRgb(100, 220, 255), 9);
+        AddNode(broker, "BROKER", Color.FromRgb(171, 153, 255), 8);
+        AddNode(relay, "RELAY", _openRung.IsRunning
+            ? Color.FromRgb(101, 230, 194)
+            : Color.FromRgb(255, 195, 106), 10);
+
+        var sequence = _openRungVisualPhase * 3.0;
+        var activeLeg = Math.Min(2, (int)sequence);
+        var localPhase = sequence - activeLeg;
+        var points = new[] { source, broker, relay };
+        var pulseStart = points[activeLeg];
+        var pulseEnd = points[activeLeg + 1];
+        var pulse = new Ellipse
+        {
+            Width = 13, Height = 13,
+            Fill = Brushes.White,
+            Stroke = new SolidColorBrush(Color.FromRgb(76, 228, 255)),
+            StrokeThickness = 2,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Color.FromRgb(48, 218, 255), BlurRadius = 18, ShadowDepth = 0, Opacity = 0.95
+            },
+            IsHitTestVisible = false
+        };
+        var pulseX = pulseStart.X + (pulseEnd.X - pulseStart.X) * localPhase;
+        var pulseY = pulseStart.Y + (pulseEnd.Y - pulseStart.Y) * localPhase
+            - Math.Sin(localPhase * Math.PI) * radius * 0.55;
+        Canvas.SetLeft(pulse, pulseX - pulse.Width / 2);
+        Canvas.SetTop(pulse, pulseY - pulse.Height / 2);
+        canvas.Children.Add(pulse);
+
+        var rings = new Ellipse
+        {
+            Width = radius * 2.35,
+            Height = radius * 2.35,
+            Stroke = new SolidColorBrush(Color.FromArgb(26, 73, 208, 245)),
+            StrokeThickness = 1,
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(rings, cx - rings.Width / 2);
+        Canvas.SetTop(rings, cy - rings.Height / 2);
+        canvas.Children.Add(rings);
+        UpdateOpenRungGlobeStatus();
     }
 
     private async void CdnFeatureButton_Click(object sender, RoutedEventArgs e)
