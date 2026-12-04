@@ -1,65 +1,91 @@
-# Provider integration and self-hosting
+# Provider integration, subscriptions, and self-hosting
 
-This guide defines how NetSpeed GameBoost can consume independently operated VPN and game-relay services. It is an implementation guide, not a claim that a provider or server is currently online.
+This guide describes distinct connection types. It is an implementation contract, not a claim that any provider or server is currently online.
 
-## 1. Two catalogs, two purposes
+## 1. Four separate catalogs
 
-Keep VPN and game-acceleration catalogs separate.
-
-| Catalog | Purpose | Traffic scope | Eligible service |
+| Catalog | Purpose | Runtime | Traffic scope |
 |---|---|---|---|
-| VPN | General internet access through a remote exit | Full device tunnel | A VPN provider or a self-operated WireGuard VPN |
-| Game relay | Improve a selected game's path to its game region | Selected game traffic only | A game-relay provider with authenticated TCP and UDP forwarding |
+| VPN | General internet access | VPN provider / WireGuard / OpenRung | Full device tunnel |
+| V2Ray | V2Ray-family proxy subscriptions | Xray-compatible core | Local/system proxy or explicitly configured proxy routing |
+| Clash | Clash/Mihomo profiles and subscriptions | Mihomo-compatible core | Rules, groups, and optional supported TUN mode |
+| Game relay | Improve a selected game's path | Authorized TCP/UDP game relay | Selected game traffic only |
 
-A node must never appear in the game catalog merely because it is present in the VPN catalog. A VPN tunnel may be useful for testing connectivity, but it does not prove lower game latency or per-game routing.
+Never place V2Ray or Clash subscription entries in the VPN catalog. Never classify either as a game accelerator just because it connects successfully. TUN support in a proxy core is a traffic-capture capability, not proof that the service is a VPN provider or that it improves a game route.
 
-## 2. Third-party provider onboarding
+## 2. V2Ray subscription support
 
-A provider can be integrated only when it offers a documented and authorized way to use its service. Acceptable integration inputs include:
-- An official API or SDK for account authentication, node discovery, and session creation.
-- A provider-issued configuration profile with documented import rights.
-- A published relay protocol and an operator-approved endpoint directory.
+### Import formats
+- User-pasted subscription URL (HTTPS preferred).
+- User-selected local configuration file.
+- Individual supported share links, subject to the installed Xray-compatible core's actual protocol support.
 
-Do not scrape private endpoints, reuse another user's credentials, bypass provider access controls, or ship credentials in the installer.
+### Protocol compatibility
+The UI may advertise only protocols supported by the pinned Xray-compatible core version. Candidate schemes include VMess, VLESS, Trojan, Shadowsocks, and supported transports/security options. Reality, TLS, WebSocket, gRPC, and other options must be validated against that exact core build; do not accept a profile merely because its URI parses.
 
-### Required VPN provider capabilities
-- Authenticated node discovery and session establishment.
-- A supported Windows tunnel implementation (for example, an official WireGuard configuration or provider client).
-- Region, operator/provider identity, protocol, and last-checked time.
-- Explicit disconnect and route cleanup behavior.
+### Required behavior
+- Validate URL scheme and reject unsafe local/private destinations unless the user explicitly imports a local file.
+- Fetch subscriptions with TLS certificate validation, bounded response size, timeout, and redirect limits.
+- Parse and validate every node; report skipped/unsupported entries instead of silently fabricating them.
+- Keep subscription URL and credentials encrypted at rest where feasible; redact them from logs and crash reports.
+- Refresh on user request and optional schedule; report last update, expiry if supplied, and failures.
+- Provide per-node latency testing only when the node supports a meaningful probe; clearly distinguish TCP reachability from actual proxy egress testing.
+- Start/stop the proxy core as a managed child process and verify it exits and releases ports on disconnect.
+- Never silently set Windows system proxy or TUN mode. Explain the scope and ask before changing system settings.
 
-### Required game-relay provider capabilities
-- Written authorization to use the relay network from this client.
-- Authenticated TCP and UDP forwarding, with the supported game-region targets documented.
-- Per-session credentials and an explicit expiry/revocation mechanism.
-- Measured latency, jitter, packet loss, throughput, node load, and last verification time.
-- A supported game-only routing method on Windows, plus a tested fallback that does not silently reroute unrelated applications.
+## 3. Clash / Mihomo subscription support
 
-If a provider cannot meet these requirements, list it as unsupported rather than presenting it as a working accelerator.
+### Import formats
+- Clash/Mihomo YAML profile selected by the user.
+- HTTPS subscription URL supplied by the user.
+- Local profile file.
 
-### Suggested provider adapter contract
+### Required behavior
+- Parse YAML safely with bounded size and no arbitrary object deserialization.
+- Validate the profile using the pinned Mihomo core's config-check command before activation.
+- Preserve proxy groups, rules, rule providers, DNS, and supported profile features. Show the effective configuration reported by the core.
+- Show policy groups and their selectable members; do not flatten them into a fabricated list of independent servers.
+- Support profile update, local backup, expiry/last-update status, and explicit error reporting.
+- Redact credentials and subscription URLs from logs.
+- Clearly distinguish system proxy, rule-based routing, and TUN mode. TUN mode requires elevated permissions and explicit consent; it is not the same as the separate VPN provider mode.
+- Start/stop Mihomo as a managed child process and verify process/port/route cleanup.
 
-Implement separate interfaces, not one generic node type:
+## 4. Core distribution and supply-chain requirements
 
-- `IVpnProvider.DiscoverAsync()`, `ConnectAsync(nodeId)`, `DisconnectAsync()`, `GetStatus()`
-- `IGameRelayProvider.DiscoverAsync(gameProfile)`, `ConnectAsync(nodeId, gameProfile)`, `DisconnectAsync()`, `GetStatus()`
+- Pin exact supported Xray and Mihomo release versions; do not download an unpinned "latest" binary at runtime.
+- Fetch binaries only from official upstream release channels.
+- Verify published checksums and signatures when available; fail closed if verification fails.
+- Record version, source URL, checksum, and license notices in the release manifest.
+- Keep core binaries separate from user subscription data.
+- Do not embed provider credentials, subscription URLs, private keys, or user profiles in the installer or repository.
+- Respect each core's license and include required notices.
 
-Both interfaces should return typed results with provider ID, node ID, region, protocol, measured metrics, capability flags, expiry, and diagnostic messages. The game adapter must additionally declare supported game regions and TCP/UDP forwarding. Do not mark a node eligible until active probes and the game-relay acceptance tests pass.
+## 5. Third-party VPN provider onboarding
 
-## 3. Self-hosting a VPN node (Debian 12/13 or Ubuntu 22.04/24.04)
+A provider can be integrated only through a documented and authorized API/SDK, provider-issued profile, or approved client. Required capabilities include authenticated discovery/session setup, supported Windows tunnel implementation, region/operator/protocol metadata, and reliable disconnect/route cleanup.
 
-This is the optional path for an operator who controls a Linux VPS with a public IPv4 address, an open UDP port, and permission from the hosting provider to operate a VPN exit. It creates a **full-tunnel VPN**, not a game-only accelerator.
+## 6. Third-party game-relay provider onboarding
 
-### Server prerequisites
-- A supported Linux distribution and sudo access.
-- A public IPv4 address (or correctly configured reachable IPv6).
-- One UDP port opened in both the cloud firewall and host firewall (example: 51820/UDP).
-- A stable hostname or address and a clear bandwidth/traffic policy.
+A game-relay provider must explicitly authorize this client and provide authenticated TCP and UDP forwarding, supported game-region targets, per-session credentials, expiry/revocation, latency/jitter/loss/throughput/load metrics, and a tested Windows game-only routing method. Unsupported providers must be labeled unsupported.
+
+Suggested interfaces remain separate:
+- `IVpnProvider`
+- `IV2RaySubscriptionProvider`
+- `IClashProfileProvider`
+- `IGameRelayProvider`
+
+## 7. Self-hosting a VPN node (Debian 12/13 or Ubuntu 22.04/24.04)
+
+This optional path creates a full-tunnel WireGuard VPN exit, not a game-only accelerator or V2Ray/Clash subscription service.
+
+### Prerequisites
+- Linux VPS with sudo access and hosting-provider permission.
+- Public IPv4 or correctly configured reachable IPv6.
+- UDP port (example 51820) open in cloud and host firewalls.
+- Stable endpoint and clear bandwidth policy.
 - Keep SSH access available while changing firewall or forwarding settings.
 
 ### Install WireGuard tools
-
-On Debian/Ubuntu:
 
 ```bash
 sudo apt update
@@ -71,15 +97,10 @@ Enable IPv4 forwarding:
 ```bash
 echo 'net.ipv4.ip_forward=1' | sudo tee /etc/sysctl.d/99-netspeed-wireguard.conf
 sudo sysctl --system
-```
-
-Find the public network interface before adding NAT rules:
-
-```bash
 ip -4 route show default
 ```
 
-Create server keys and protect them:
+Generate and protect keys:
 
 ```bash
 sudo install -d -m 700 /etc/wireguard
@@ -90,7 +111,7 @@ sudo chmod 600 /etc/wireguard/server.key
 sudo cat /etc/wireguard/server.pub
 ```
 
-Create `/etc/wireguard/wg0.conf` using the server private key, the actual public interface name, and a client public key generated on the client. Example template (replace every placeholder; do not copy it unchanged):
+Create `/etc/wireguard/wg0.conf` using real keys and the actual public interface name:
 
 ```ini
 [Interface]
@@ -105,7 +126,7 @@ PublicKey = <CLIENT_PUBLIC_KEY>
 AllowedIPs = 10.77.0.2/32
 ```
 
-Protect and start the interface:
+Protect and start:
 
 ```bash
 sudo chmod 600 /etc/wireguard/wg0.conf
@@ -114,37 +135,26 @@ sudo wg show
 sudo systemctl status wg-quick@wg0 --no-pager
 ```
 
-Open UDP 51820 in the provider firewall and host firewall. Build the client profile with the server public key, endpoint, and a client key pair. For a full-tunnel client, the peer's `AllowedIPs` is typically `0.0.0.0/0, ::/0`; IPv6 forwarding and firewall policy must be configured correctly before routing IPv6. Test DNS, IPv4/IPv6 leak behavior, MTU, reconnect, and route cleanup before daily use.
+Open UDP 51820 in both firewalls. Configure a client key pair and profile. For full-tunnel IPv4/IPv6, route defaults only after IPv6 forwarding/firewall behavior is correctly configured. Test DNS, IPv4/IPv6 leaks, MTU, reconnect, and route cleanup.
 
-### Security and operations
-- Never share or commit private keys, client configs, API tokens, or preshared keys.
-- Use one key per device; revoke a lost device by removing its peer.
-- Restrict SSH, patch the host, monitor bandwidth and abuse reports, and configure provider-side traffic limits.
-- Do not expose the WireGuard private key in logs or support bundles.
-- A VPS provider may suspend an instance for abuse or unexpected traffic; review its acceptable-use policy.
+### Security
+- Never commit private keys, client configs, API tokens, subscription URLs, or preshared keys.
+- Use one key per device and revoke lost devices.
+- Patch the host, restrict SSH, monitor bandwidth, and document abuse handling.
+- Do not expose private keys in logs or support bundles.
 
-## 4. Self-hosting a game relay is a separate project
+## 8. Self-hosting a game relay is separate
 
-A WireGuard server configured above is a VPN exit. It does **not** by itself provide per-game acceleration.
+A WireGuard server does not provide game-only acceleration. A game relay additionally requires an authorized daemon, authenticated TCP/UDP forwarding, per-game traffic steering, per-client isolation, rate limits, telemetry, route cleanup, and real game-session tests. Do not inject into or tamper with anti-cheat software.
 
-A real game-relay deployment additionally needs:
-1. An authorized relay daemon on the server that forwards the target game's TCP and UDP flows to the correct game region.
-2. Authentication, per-client isolation, rate limits, session expiry, and operator telemetry.
-3. Windows traffic steering that captures only the selected game's packets (including UDP and any relevant child processes) without injecting into or tampering with anti-cheat software.
-4. A tested route-cleanup and fail-closed/fallback design.
-5. Real-world tests for login, matchmaking, and sustained play, recording latency, jitter, packet loss, throughput, and route stability.
+## 9. Release acceptance
 
-Do not point the game mode at a generic WireGuard full-tunnel endpoint and call it game-only. Until the Windows per-game routing engine and an authorized TCP/UDP relay are implemented and tested, the application must show that game acceleration is unavailable rather than claiming success.
-
-## 5. Acceptance checklist before publishing a node
-
-- [ ] Operator and hosting authorization documented.
-- [ ] Node identity, region, protocol, capacity, and expiry available.
-- [ ] Authentication and credential revocation tested.
-- [ ] TCP and UDP forwarding tested independently.
-- [ ] Latency, jitter, packet loss, and throughput measured from the client.
-- [ ] Selected-game-only routing verified; unrelated application traffic remains direct.
-- [ ] Disconnect, crash recovery, and route cleanup verified.
-- [ ] Provider terms, privacy policy, and abuse contact documented.
-
-A node is published as **available** only after all checks relevant to its catalog have passed.
+- [ ] VPN, V2Ray, Clash, and game-relay catalogs are separate.
+- [ ] Import validation and error reporting tested for each subscription format.
+- [ ] Core binaries pinned and checksum/signature verified.
+- [ ] Credentials and subscription URLs redacted from logs.
+- [ ] Connect/disconnect and process/port/route cleanup tested.
+- [ ] Windows system proxy/TUN changes require explicit consent.
+- [ ] Phone sharing has an actual end-to-end phone egress test.
+- [ ] Game relay passes TCP/UDP and selected-game-only routing tests.
+- [ ] Provider authorization, terms, privacy, and abuse contact documented.
