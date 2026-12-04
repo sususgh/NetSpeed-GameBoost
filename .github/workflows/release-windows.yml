@@ -20,7 +20,7 @@ jobs:
     name: Build, package and verify Windows x64
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 100
     steps:
       - name: Check out source
@@ -208,21 +208,13 @@ jobs:
       - name: Set up Go 1.27 for FlClash core
         uses: actions/setup-go@v5
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.1'
           cache: false
 
       - name: Set up Rust toolchain for FlClash native helper
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-
-      - name: Install MinGW-w64 GCC required by FlClash Windows build
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: true
-          path-type: inherit
-          install: mingw-w64-x86_64-gcc
 
       - name: Build FlClash Windows desktop from pinned source
         shell: pwsh
@@ -261,7 +253,7 @@ jobs:
             "Repository: https://github.com/concord-net/FlClash",
             "Pinned commit: deba70d80d2af509171f9c6465de9d14719f0399",
             "Release version: v0.9.5",
-            "Build: Flutter 3.50.1, Go 1.27.x, Rust stable, Windows x64.",
+            "Build: Flutter 3.50.1, Go 1.27.1, Rust stable, Windows x64.",
             "Core: bundled Mihomo (Clash.Meta) runtime built by FlClash's own source build hooks.",
             "License: GPL-3.0; corresponding checked-out source and submodules are included in flclash-source-deba70d.zip."
           ) | Set-Content -Path (Join-Path $target "FLCLASH-BUILD-INFO.txt") -Encoding utf8
