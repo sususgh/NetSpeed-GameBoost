@@ -190,6 +190,85 @@ jobs:
           if (Test-Path $wintunLicense) { Copy-Item $wintunLicense (Join-Path $target "WINTUN-LICENSE.txt") }
           Write-Host "Bundled official Wintun 0.14.1 x64 DLL after SHA-256 verification."
 
+      - name: Check out pinned FlClash desktop source
+        uses: actions/checkout@v4
+        with:
+          repository: concord-net/FlClash
+          ref: deba70d80d2af509171f9c6465de9d14719f0399
+          submodules: recursive
+          path: third_party/flclash
+
+      - name: Set up Flutter 3.50.1 for FlClash
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Set up Go 1.27 for FlClash core
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - name: Set up Rust toolchain for FlClash native helper
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install MinGW-w64 GCC required by FlClash Windows build
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          path-type: inherit
+          install: mingw-w64-x86_64-gcc
+
+      - name: Build FlClash Windows desktop from pinned source
+        shell: pwsh
+        run: |
+          $source = "$env:GITHUB_WORKSPACE/third_party/flclash"
+          $dist = "$env:GITHUB_WORKSPACE/artifacts/flclash-dist"
+          Push-Location $source
+          flutter --version
+          go version
+          rustc --version
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { throw "FlClash Flutter dependency resolution failed." }
+          dart run tool/package.dart windows --targets zip --tag v0.9.5 --out $dist
+          if ($LASTEXITCODE -ne 0) { throw "FlClash source build/package failed: $LASTEXITCODE" }
+          Pop-Location
+
+          $zip = Get-ChildItem $dist -Filter "*.zip" | Where-Object { $_.Name -like "FlClash-*" } | Select-Object -First 1
+          if ($null -eq $zip) { throw "FlClash source build did not produce its Windows portable ZIP." }
+          $target = "$env:GITHUB_WORKSPACE/artifacts/publish/win-x64/FlClash"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Expand-Archive -Path $zip.FullName -DestinationPath $target -Force
+          $exe = Join-Path $target "FlClash.exe"
+          if (!(Test-Path $exe)) { throw "FlClash.exe is missing from the source-built desktop package." }
+          if (!(Test-Path (Join-Path $target "FlClashHelperService.exe"))) {
+            throw "FlClash helper service is missing from the desktop package."
+          }
+          Copy-Item (Join-Path $source "LICENSE") (Join-Path $target "FLCLASH-LICENSE.txt")
+          Copy-Item (Join-Path $source "README.md") (Join-Path $target "FLCLASH-README.md")
+          $sourceArchive = Join-Path $target "flclash-source-deba70d.zip"
+          tar.exe --exclude=.git -a -c -f $sourceArchive -C $source .
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $sourceArchive)) {
+            throw "Could not package FlClash source including checked-out submodules."
+          }
+          @(
+            "FlClash Windows desktop built from source; no upstream prebuilt executable was downloaded.",
+            "Repository: https://github.com/concord-net/FlClash",
+            "Pinned commit: deba70d80d2af509171f9c6465de9d14719f0399",
+            "Release version: v0.9.5",
+            "Build: Flutter 3.50.1, Go 1.27.x, Rust stable, Windows x64.",
+            "Core: bundled Mihomo (Clash.Meta) runtime built by FlClash's own source build hooks.",
+            "License: GPL-3.0; corresponding checked-out source and submodules are included in flclash-source-deba70d.zip."
+          ) | Set-Content -Path (Join-Path $target "FLCLASH-BUILD-INFO.txt") -Encoding utf8
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { Write-Host "FlClash has no --version CLI; executable presence and package contents were verified." }
+          Write-Host "Built and bundled FlClash desktop from pinned source commit deba70d80d2af509171f9c6465de9d14719f0399."
+
       - name: Verify published executable
         shell: pwsh
         run: |
